@@ -1,0 +1,57 @@
+# FindIt - local development stack.
+#   Start:  docker compose up --build
+#   Stop:   docker compose down          (add -v to also wipe the database)
+#
+#   App:        http://localhost:8080
+#   phpMyAdmin: http://localhost:8081   (user: findit / password: findit_pass)
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: findit
+      DB_USER: ${DB_USER:-findit}
+      DB_PASS: ${DB_PASS:-findit_pass}
+    volumes:
+      - uploads:/var/www/html/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy   # wait until MySQL accepts connections
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: findit
+      MYSQL_USER: ${DB_USER:-findit}
+      MYSQL_PASSWORD: ${DB_PASS:-findit_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+    volumes:
+      - db_data:/var/lib/mysql
+      # Runs once, on the very first start (empty db_data volume).
+      - ./database/database.sql:/docker-entrypoint-initdb.d/database.sql:ro
+    healthcheck:
+      # 127.0.0.1 (TCP) only answers once the real server is up, not during the init phase.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  uploads:

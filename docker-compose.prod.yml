@@ -1,0 +1,44 @@
+# FindIt - production stack for Dokploy (Traefik in front).
+#
+# - No phpMyAdmin and no host port bindings: Traefik (managed by Dokploy)
+#   routes your domain to the "app" service on port 80.
+# - Set DB_USER, DB_PASS and MYSQL_ROOT_PASSWORD in Dokploy's Environment tab.
+
+services:
+  app:
+    build: .
+    expose:
+      - "80"
+    environment:
+      DB_HOST: db
+      DB_NAME: findit
+      DB_USER: ${DB_USER:-findit}
+      DB_PASS: ${DB_PASS:?Set DB_PASS in the Dokploy environment}
+    volumes:
+      - uploads:/var/www/html/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: findit
+      MYSQL_USER: ${DB_USER:-findit}
+      MYSQL_PASSWORD: ${DB_PASS:?Set DB_PASS in the Dokploy environment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the Dokploy environment}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/database.sql:/docker-entrypoint-initdb.d/database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  uploads:

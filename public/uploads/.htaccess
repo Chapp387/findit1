@@ -1,0 +1,26 @@
+# FindIt - uploads folder protection.
+# Only images are stored here. Even if someone managed to upload a script,
+# the web server must never execute it.
+
+# 1. No directory listing, no CGI.
+Options -Indexes -ExecCGI
+
+# 2. Turn the PHP engine off for this folder (mod_php on XAMPP/WAMP/Docker).
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+
+# 3. Do not hand any script extension to an interpreter.
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .phps .phar .pl .py .cgi .sh
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .phps .phar .pl .py .cgi .sh
+
+# 4. Deny everything except the allowed image types.
+<FilesMatch ".*">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(jpe?g|png|webp)$">
+    Require all granted
+</FilesMatch>

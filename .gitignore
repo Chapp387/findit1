@@ -1,0 +1,13 @@
+# Secrets
+.env
+
+# Uploaded item photos (keep the folder and its protection files)
+public/uploads/*
+!public/uploads/.htaccess
+!public/uploads/.gitkeep
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
