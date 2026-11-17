@@ -79,92 +79,99 @@ $items = query("SELECT i.*, c.name AS category_name, l.name AS location_name, u.
 
 $keep = array_filter($filters);
 
-$pageTitle = 'Manage items';
+$pageTitle = 'Items';
+
+$statusFilterOptions = '<option value="">Any status</option>';
+foreach (ITEM_STATUSES as $st) {
+    $statusFilterOptions .= '<option value="' . e($st) . '"' . selected($filters['status'], $st) . '>' . e(ucfirst($st)) . '</option>';
+}
+
 require __DIR__ . '/../../src/includes/header.php';
 ?>
 
-<div class="section-head">
-    <h1>Manage items</h1>
-    <a class="btn btn-success" href="<?= e(url('report.php', ['type' => 'found', 'desk' => 1])) ?>">+ Log handed-in item</a>
-</div>
+<?= page_header('Items',
+    'Every lost and found report. Change a status when something happens off-line, or remove reports that break the rules.',
+    button_link(url('report.php', ['type' => 'found', 'desk' => 1]), 'Log a handed-in item', 'primary', 'plus'),
+    'Security Office') ?>
 
-<form method="get" class="card filters">
-    <label class="grow">Search
-        <input type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Title, description or reporter">
-    </label>
-    <label>Type
-        <select name="type">
-            <option value="">All</option>
-            <option value="lost"<?= selected($filters['type'], 'lost') ?>>Lost</option>
-            <option value="found"<?= selected($filters['type'], 'found') ?>>Found</option>
-        </select>
-    </label>
-    <label>Status
-        <select name="status">
-            <option value="">All</option>
-            <?php foreach (ITEM_STATUSES as $s): ?>
-                <option value="<?= e($s) ?>"<?= selected($filters['status'], $s) ?>><?= e(ucfirst($s)) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <div class="filter-actions">
-        <button class="btn btn-primary">Filter</button>
-        <a class="btn btn-outline" href="<?= e(url('admin/items.php')) ?>">Reset</a>
+<form method="get" class="toolbar" role="search" aria-label="Filter items">
+    <div class="toolbar__row">
+        <div class="field field--search">
+            <label for="q">Search</label>
+            <div class="search-input"><?= icon('search') ?>
+                <input type="search" id="q" name="q" value="<?= e($filters['q']) ?>" placeholder="Title, description or reporter's name">
+            </div>
+        </div>
+        <?= field('Type', 'type', '<select id="type" name="type"><option value="">Lost and found</option>'
+            . '<option value="lost"' . selected($filters['type'], 'lost') . '>Lost only</option>'
+            . '<option value="found"' . selected($filters['type'], 'found') . '>Found only</option></select>') ?>
+        <?= field('Status', 'status', '<select id="status" name="status">' . $statusFilterOptions . '</select>') ?>
+        <div class="toolbar__actions">
+            <button class="btn btn-primary" type="submit">Filter</button>
+            <?php if ($keep): ?><a class="btn btn-ghost" href="<?= e(url('admin/items.php')) ?>">Clear</a><?php endif; ?>
+        </div>
     </div>
 </form>
 
-<p class="muted"><?= $total ?> item(s)</p>
+<div class="results-bar"><p><strong><?= $total ?> item<?= $total === 1 ? '' : 's' ?></strong></p></div>
 
-<div class="card table-wrap">
+<?php if (!$items): ?>
+    <?= empty_state('package', 'No items match these filters', 'Try another status or clear the search.',
+        button_link(url('admin/items.php'), 'Clear filters', 'secondary')) ?>
+<?php else: ?>
+<div class="table-card">
     <table class="table">
+        <caption class="visually-hidden">All lost and found items</caption>
         <thead>
-            <tr><th>#</th><th>Item</th><th>Type</th><th>Reporter</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+            <tr><th scope="col">Item</th><th scope="col">Type</th><th scope="col">Reported by</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
         </thead>
         <tbody>
         <?php foreach ($items as $item): ?>
             <tr>
-                <td><?= (int) $item['id'] ?></td>
-                <td>
-                    <a href="<?= e(url('item.php', ['id' => $item['id']])) ?>"><strong><?= e($item['title']) ?></strong></a>
-                    <div class="meta"><?= e($item['category_name']) ?> &middot; <?= e($item['location_name']) ?>
-                        <?= $item['held_at'] === 'security_office' ? ' &middot; 🏢 at Security Office' : '' ?></div>
-                    <?php if ($item['pending_claims'] > 0): ?>
-                        <a class="meta" href="<?= e(url('admin/claims.php', ['item' => $item['id']])) ?>">⏳ <?= (int) $item['pending_claims'] ?> pending claim(s)</a>
-                    <?php endif; ?>
+                <td class="cell-primary">
+                    <div class="cell-main">
+                        <?= item_image($item, 'thumb-sm') ?>
+                        <div>
+                            <a href="<?= e(url('item.php', ['id' => $item['id']])) ?>"><?= e($item['title']) ?></a>
+                            <span class="cell-sub">#<?= (int) $item['id'] ?> · <?= e($item['category_name']) ?> · <?= e($item['location_name']) ?><?= $item['held_at'] === 'security_office' ? ' · at the office' : '' ?></span>
+                            <?php if ($item['pending_claims'] > 0): ?>
+                                <a class="cell-sub" href="<?= e(url('admin/claims.php', ['item' => $item['id']])) ?>"><?= (int) $item['pending_claims'] ?> claim(s) to review</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </td>
-                <td><?= badge($item['type']) ?></td>
-                <td><?= e($item['reporter_name']) ?></td>
-                <td class="nowrap"><?= e(format_date($item['event_date'])) ?></td>
-                <td>
-                    <form method="post" class="inline status-form">
+                <td data-label="Type"><?= type_tag($item['type']) ?></td>
+                <td data-label="Reported by"><?= e($item['reporter_name']) ?></td>
+                <td data-label="Date" class="nowrap"><?= e(format_date($item['event_date'])) ?></td>
+                <td data-label="Status">
+                    <form method="post" class="inline-form">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="status">
                         <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
-                        <select name="status" aria-label="Status">
-                            <?php foreach (ITEM_STATUSES as $s): ?>
-                                <option value="<?= e($s) ?>"<?= selected($item['status'], $s) ?>><?= e(ucfirst($s)) ?></option>
+                        <label class="visually-hidden" for="status-<?= (int) $item['id'] ?>">Status of <?= e($item['title']) ?></label>
+                        <select id="status-<?= (int) $item['id'] ?>" name="status">
+                            <?php foreach (ITEM_STATUSES as $st): ?>
+                                <option value="<?= e($st) ?>"<?= selected($item['status'], $st) ?>><?= e(ucfirst($st)) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <button class="btn btn-sm btn-outline">Set</button>
+                        <button class="btn btn-sm btn-secondary" type="submit">Save</button>
                     </form>
                 </td>
-                <td class="actions-cell">
-                    <a class="btn btn-sm btn-outline" href="<?= e(url('report.php', ['id' => $item['id']])) ?>">Edit</a>
-                    <form method="post" class="inline" data-confirm="Delete this item and all its claims permanently?">
+                <td class="actions">
+                    <a class="btn btn-sm btn-ghost" href="<?= e(url('report.php', ['id' => $item['id']])) ?>"><?= icon('pencil') ?>Edit</a>
+                    <form method="post" class="inline" data-confirm="Delete this item and all its claims? This can't be undone.">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="delete">
                         <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
-                        <button class="btn btn-sm btn-danger">Delete</button>
+                        <button class="btn btn-sm btn-danger" type="submit"><?= icon('trash-2') ?>Delete</button>
                     </form>
                 </td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$items): ?>
-            <tr><td colspan="7" class="empty">No items found.</td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
 </div>
 <?= pagination($page, $totalPages, 'admin/items.php', $keep) ?>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../../src/includes/footer.php'; ?>

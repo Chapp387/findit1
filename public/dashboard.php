@@ -37,73 +37,81 @@ $recentClaims = query('SELECT cl.id, cl.status, cl.created_at, i.id AS item_id, 
                        WHERE cl.claimant_id = ? ORDER BY cl.created_at DESC LIMIT 5', [$user['id']])->fetchAll();
 
 $pageTitle = 'Dashboard';
+$firstName = strtok($user['full_name'], ' ');
+$matchTotal = array_sum(array_map(fn($g) => count($g['matches']), $matchGroups));
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<div class="section-head">
+<div class="greeting">
     <div>
-        <h1>Hello, <?= e(strtok($user['full_name'], ' ')) ?> 👋</h1>
-        <p class="muted">Here is what is happening with your reports.</p>
+        <h1>Hello, <?= e($firstName) ?></h1>
+        <p class="lead"><?php
+            if ($matchTotal > 0) {
+                echo e('We found ' . $matchTotal . ' possible match' . ($matchTotal === 1 ? '' : 'es') . ' for your reports. Take a look below.');
+            } elseif ($openItems) {
+                echo e('No new matches yet. We check every new report against yours automatically.');
+            } else {
+                echo e('Lost or found something? Report it and we\'ll start looking for matches.');
+            }
+        ?></p>
     </div>
     <?php if (is_admin()): ?>
-        <a class="btn btn-primary" href="<?= e(url('admin/index.php')) ?>">Open Security Office panel &rarr;</a>
+        <?= button_link(url('admin/index.php'), 'Open Security Office', 'secondary', 'shield-check') ?>
     <?php endif; ?>
 </div>
 
 <div class="stats">
-    <div class="stat card"><strong><?= (int) $counts['lost'] ?></strong><span>Lost reports</span></div>
-    <div class="stat card"><strong><?= (int) $counts['found'] ?></strong><span>Found reports</span></div>
-    <div class="stat card"><strong><?= (int) $counts['active'] ?></strong><span>Still open</span></div>
-    <div class="stat card"><strong><?= (int) $claimCounts['pending'] ?></strong><span>Pending claims</span></div>
+    <?= stat_tile('Open reports', (int) $counts['active'], 'circle', url('my-items.php')) ?>
+    <?= stat_tile('Lost reports', (int) $counts['lost'], 'search') ?>
+    <?= stat_tile('Found reports', (int) $counts['found'], 'hand-heart') ?>
+    <?= stat_tile('Claims waiting', (int) $claimCounts['pending'], 'hourglass', url('my-claims.php'), '',
+                  (int) $claimCounts['pending'] > 0 ? 'action' : '') ?>
 </div>
 
-<div class="quick-actions">
-    <a class="btn btn-danger" href="<?= e(url('report.php', ['type' => 'lost'])) ?>">I lost something</a>
-    <a class="btn btn-success" href="<?= e(url('report.php', ['type' => 'found'])) ?>">I found something</a>
-    <a class="btn btn-outline" href="<?= e(url('items.php')) ?>">Browse items</a>
-</div>
+<div class="split split--wide-left">
+    <section aria-labelledby="matches-title">
+        <?= section_head('Possible matches for your reports', '', 'matches-title') ?>
+        <?php if (!$openItems): ?>
+            <?= empty_state('link', 'Nothing to match yet',
+                'Matches appear here once you have an open lost or found report.',
+                button_link(url('report.php', ['type' => 'lost']), 'I lost something', 'secondary')
+                . button_link(url('report.php', ['type' => 'found']), 'I found something', 'primary')) ?>
+        <?php elseif (!$matchGroups): ?>
+            <?= empty_state('hourglass', 'No likely matches yet',
+                'You have ' . count($openItems) . ' open report' . (count($openItems) === 1 ? '' : 's') . '. Each new report on campus is compared with yours, so check back soon.',
+                button_link(url('items.php'), 'Browse found items', 'secondary')) ?>
+        <?php endif; ?>
 
-<section>
-    <h2>Possible matches for your reports</h2>
-    <?php if (!$openItems): ?>
-        <p class="empty">You have no open reports. Matches appear here when you report a lost or found item.</p>
-    <?php elseif (!$matchGroups): ?>
-        <p class="empty">No possible matches yet for your <?= count($openItems) ?> open report(s). We check every new report automatically.</p>
-    <?php endif; ?>
-
-    <?php foreach ($matchGroups as $group): ?>
-        <div class="match-group card">
-            <h3>For your <?= e($group['item']['type']) ?> report:
-                <a href="<?= e(url('item.php', ['id' => $group['item']['id']])) ?>"><?= e($group['item']['title']) ?></a></h3>
-            <div class="grid">
-                <?php foreach ($group['matches'] as $match) echo item_card($match); ?>
+        <?php foreach ($matchGroups as $group): ?>
+            <div class="match-group">
+                <p class="match-group__for"><?= type_tag($group['item']['type']) ?> Your report:
+                    <a href="<?= e(url('item.php', ['id' => $group['item']['id']])) ?>"><?= e($group['item']['title']) ?></a></p>
+                <div class="match-list">
+                    <?php foreach ($group['matches'] as $match) echo match_card($match); ?>
+                </div>
             </div>
-        </div>
-    <?php endforeach; ?>
-</section>
+        <?php endforeach; ?>
+    </section>
 
-<section>
-    <div class="section-head">
-        <h2>My recent claims</h2>
-        <a href="<?= e(url('my-claims.php')) ?>">All claims &rarr;</a>
-    </div>
-    <?php if ($recentClaims): ?>
-        <div class="card table-wrap">
-            <table class="table">
-                <tr><th>#</th><th>Item</th><th>Submitted</th><th>Status</th></tr>
-                <?php foreach ($recentClaims as $claim): ?>
-                    <tr>
-                        <td><?= (int) $claim['id'] ?></td>
-                        <td><a href="<?= e(url('item.php', ['id' => $claim['item_id']])) ?>"><?= e($claim['title']) ?></a></td>
-                        <td><?= e(format_datetime($claim['created_at'])) ?></td>
-                        <td><?= badge($claim['status']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </table>
+    <aside class="panel" aria-labelledby="claims-title">
+        <div class="panel-head">
+            <h2 id="claims-title">My recent claims</h2>
+            <a href="<?= e(url('my-claims.php')) ?>">See all</a>
         </div>
-    <?php else: ?>
-        <p class="empty">No claims yet.</p>
-    <?php endif; ?>
-</section>
+        <?php if ($recentClaims): ?>
+            <ul class="activity">
+                <?php foreach ($recentClaims as $claim): ?>
+                    <li>
+                        <span class="avatar" aria-hidden="true">#<?= (int) $claim['id'] ?></span>
+                        <a href="<?= e(url('item.php', ['id' => $claim['item_id']])) ?>"><?= e($claim['title']) ?></a>
+                        <span><?= badge($claim['status']) ?> <time datetime="<?= e($claim['created_at']) ?>"><?= e(format_date($claim['created_at'])) ?></time></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php else: ?>
+            <p class="muted small">No claims yet. When you find your item among the found items, claim it and follow it here.</p>
+        <?php endif; ?>
+    </aside>
+</div>
 
 <?php require __DIR__ . '/../src/includes/footer.php'; ?>

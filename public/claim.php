@@ -79,62 +79,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Claim item';
+$pageTitle = 'Claim ' . $item['title'];
+
+$lostOptions = '<option value="">No, I didn\'t post one</option>';
+foreach ($myLostItems as $lost) {
+    $lostOptions .= '<option value="' . (int) $lost['id'] . '"' . selected($form['lost_item_id'], $lost['id']) . '>'
+                  . e($lost['title'] . ' (lost ' . format_date($lost['event_date']) . ')') . '</option>';
+}
+
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<div class="form-page">
-    <div class="card form-card">
-        <h1>Claim: <?= e($item['title']) ?></h1>
+<?= page_header('Claim this item',
+    'Describe it in your own words. The Security Office compares your answers with a detail the finder kept private.',
+    '', '<a href="' . e(url('item.php', ['id' => $item['id']])) . '">' . icon('arrow-left') . 'Back to the item</a>') ?>
 
-        <div class="claim-item-summary">
-            <?= item_image($item, 'thumb') ?>
-            <div>
-                <?= badge('found') ?> <?= badge($item['status']) ?>
-                <p class="meta"><?= e($item['category_name']) ?> &middot; <?= e($item['location_name']) ?> &middot;
-                   found <?= e(format_date($item['event_date'])) ?></p>
+<div class="form-layout">
+    <div class="form-card">
+        <div class="review-summary">
+            <?= item_image($item, 'thumb-sm') ?>
+            <div class="review-summary__text">
+                <strong><?= e($item['title']) ?></strong>
+                <span class="cell-sub"><?= e($item['category_name']) ?> · found at <?= e($item['location_name']) ?> on <?= e(format_date($item['event_date'])) ?></span>
             </div>
-        </div>
-
-        <div class="alert alert-info">
-            Describe the item <strong>in your own words</strong>. The Security Office compares your answers with a
-            secret detail recorded by the finder. False claims are logged and may be reported.
+            <?= type_tag('found') ?>
         </div>
 
         <?= show_errors($errors) ?>
 
-        <form method="post" novalidate>
+        <form method="post" class="form" novalidate>
             <?= csrf_field() ?>
-            <label>Describe your item
-                <textarea name="description_of_item" rows="3" required
-                          placeholder="Brand, colour, size, contents ..."><?= e($form['description_of_item']) ?></textarea>
-            </label>
-            <label>Identifying features
-                <textarea name="identifying_features" rows="3" required
-                          placeholder="Scratches, stickers, engraving, lock-screen wallpaper, what is inside ..."><?= e($form['identifying_features']) ?></textarea>
-            </label>
-            <label>Proof of ownership (optional)
-                <textarea name="proof_details" rows="2"
-                          placeholder="e.g. receipt, serial/IMEI number, photo of you with the item"><?= e($form['proof_details']) ?></textarea>
-            </label>
+            <?= field('Describe your item', 'description_of_item',
+                '<textarea id="description_of_item" name="description_of_item" rows="3" required aria-describedby="description_of_item-hint" placeholder="Brand, colour, size, what was in it…">'
+                . e($form['description_of_item']) . '</textarea>',
+                'Don\'t copy the public description: say it the way you would to a friend.') ?>
+            <?= field('Something only the owner would know', 'identifying_features',
+                '<textarea id="identifying_features" name="identifying_features" rows="3" required aria-describedby="identifying_features-hint" placeholder="A scratch or sticker, an engraving, the lock-screen picture, what\'s written inside…">'
+                . e($form['identifying_features']) . '</textarea>',
+                'This is the part that gets checked against the finder\'s private detail.', 'private-field') ?>
+            <?= field('Proof of ownership <span class="optional">(optional)</span>', 'proof_details',
+                '<textarea id="proof_details" name="proof_details" rows="2" aria-describedby="proof_details-hint" placeholder="e.g. receipt, serial or IMEI number, a photo of you with it">'
+                . e($form['proof_details']) . '</textarea>',
+                'Bring the proof with you when you collect the item.') ?>
             <?php if ($myLostItems): ?>
-                <label>Link to my lost report (optional)
-                    <select name="lost_item_id">
-                        <option value="">-- None --</option>
-                        <?php foreach ($myLostItems as $lost): ?>
-                            <option value="<?= (int) $lost['id'] ?>"<?= selected($form['lost_item_id'], $lost['id']) ?>>
-                                <?= e($lost['title'] . ' (lost ' . format_date($lost['event_date']) . ')') ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
+                <?= field('Did you post a lost report for it?', 'lost_item_id',
+                    '<select id="lost_item_id" name="lost_item_id" aria-describedby="lost_item_id-hint">' . $lostOptions . '</select>',
+                    'Linking it shows the Security Office how well the two reports match.') ?>
             <?php endif; ?>
             <div class="form-actions">
-                <button type="submit" class="btn btn-success">Submit claim</button>
-                <a class="btn btn-outline" href="<?= e(url('item.php', ['id' => $item['id']])) ?>">Cancel</a>
+                <button type="submit" class="btn btn-primary btn-lg">Send claim to Security Office</button>
+                <a class="btn btn-ghost" href="<?= e(url('item.php', ['id' => $item['id']])) ?>">Cancel</a>
+                <p class="hint"><?= icon('shield-check') ?>False claims are logged against your account.</p>
             </div>
         </form>
     </div>
+
+    <aside class="form-aside">
+        <div class="tips">
+            <h2><?= icon('clock') ?>What happens next</h2>
+            <ol class="timeline">
+                <li><?= icon('circle-check') ?><span><strong>You send the claim.</strong> It shows as <em>pending</em> in My claims.</span></li>
+                <li><?= icon('clipboard-check') ?><span><strong>The Security Office checks it</strong> against the finder's private detail.</span></li>
+                <li><?= icon('package-check') ?><span><strong>If it matches,</strong> you'll see where to collect it. Bring your ID card.</span></li>
+            </ol>
+        </div>
+    </aside>
 </div>
 
 <?php require __DIR__ . '/../src/includes/footer.php'; ?>

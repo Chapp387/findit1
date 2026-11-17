@@ -40,51 +40,54 @@ $items = query('SELECT i.*, c.name AS category_name, l.name AS location_name,
                 WHERE i.user_id = ?
                 ORDER BY i.created_at DESC', [$user['id']])->fetchAll();
 
-$pageTitle = 'My items';
+$pageTitle = 'My reports';
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<div class="section-head">
-    <h1>My items</h1>
-    <div>
-        <a class="btn btn-danger-outline" href="<?= e(url('report.php', ['type' => 'lost'])) ?>">+ Report lost</a>
-        <a class="btn btn-success" href="<?= e(url('report.php', ['type' => 'found'])) ?>">+ Report found</a>
-    </div>
-</div>
+<?= page_header('My reports',
+    'Everything you\'ve reported as lost or found. Close a report once the item is sorted.',
+    button_link(url('report.php', ['type' => 'lost']), 'Report lost', 'secondary', 'search')
+    . button_link(url('report.php', ['type' => 'found']), 'Report found', 'primary', 'hand-heart')) ?>
 
 <?php if (!$items): ?>
-    <div class="card empty"><p>You have not reported any items yet.</p></div>
+    <?= empty_state('inbox', 'You haven\'t reported anything yet',
+        'Lost something? Post it and we\'ll show you likely matches. Found something? Report it so the owner can claim it.',
+        button_link(url('report.php', ['type' => 'lost']), 'I lost something', 'secondary')
+        . button_link(url('report.php', ['type' => 'found']), 'I found something', 'primary')) ?>
 <?php else: ?>
-    <div class="table-wrap card">
+    <div class="table-card">
         <table class="table">
+            <caption class="visually-hidden">Your lost and found reports</caption>
             <thead>
-                <tr><th></th><th>Item</th><th>Type</th><th>Date</th><th>Location</th><th>Status</th><th>Actions</th></tr>
+                <tr><th scope="col">Report</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col">Place</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
             </thead>
             <tbody>
             <?php foreach ($items as $item): ?>
                 <tr>
-                    <td><?= item_image($item, 'mini') ?></td>
-                    <td>
-                        <a href="<?= e(url('item.php', ['id' => $item['id']])) ?>"><strong><?= e($item['title']) ?></strong></a>
-                        <div class="meta"><?= e($item['category_name']) ?></div>
-                        <?php if ($item['pending_claims'] > 0): ?>
-                            <div class="meta">⏳ <?= (int) $item['pending_claims'] ?> pending claim(s)</div>
-                        <?php endif; ?>
+                    <td class="cell-primary">
+                        <div class="cell-main">
+                            <?= item_image($item, 'thumb-sm') ?>
+                            <div>
+                                <a href="<?= e(url('item.php', ['id' => $item['id']])) ?>"><?= e($item['title']) ?></a>
+                                <span class="cell-sub"><?= e($item['category_name']) ?><?= $item['pending_claims'] > 0 ? ' · ' . (int) $item['pending_claims'] . ' claim(s) waiting for review' : '' ?></span>
+                            </div>
+                        </div>
                     </td>
-                    <td><?= badge($item['type']) ?></td>
-                    <td><?= e(format_date($item['event_date'])) ?></td>
-                    <td><?= e($item['location_name']) ?></td>
-                    <td><?= badge($item['status']) ?></td>
-                    <td class="actions-cell">
-                        <a class="btn btn-sm btn-outline" href="<?= e(url('item.php', ['id' => $item['id']])) ?>">View</a>
+                    <td data-label="Type"><?= type_tag($item['type']) ?></td>
+                    <td data-label="Date" class="nowrap"><?= e(format_date($item['event_date'])) ?></td>
+                    <td data-label="Place"><?= e($item['location_name']) ?></td>
+                    <td data-label="Status"><?= badge($item['status']) ?></td>
+                    <td class="actions">
                         <?php if (in_array($item['status'], ['open', 'matched'], true)): ?>
-                            <a class="btn btn-sm btn-outline" href="<?= e(url('report.php', ['id' => $item['id']])) ?>">Edit</a>
-                            <form method="post" class="inline" data-confirm="Close this report? It will no longer be matched.">
+                            <a class="btn btn-sm btn-secondary" href="<?= e(url('report.php', ['id' => $item['id']])) ?>"><?= icon('pencil') ?>Edit</a>
+                            <form method="post" class="inline" data-confirm="Close this report? It will stop appearing in searches and matches.">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="close">
                                 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
-                                <button class="btn btn-sm btn-outline">Close</button>
+                                <button class="btn btn-sm btn-ghost" type="submit"><?= icon('archive') ?>Close</button>
                             </form>
+                        <?php else: ?>
+                            <a class="btn btn-sm btn-ghost" href="<?= e(url('item.php', ['id' => $item['id']])) ?>">View</a>
                         <?php endif; ?>
                     </td>
                 </tr>

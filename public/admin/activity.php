@@ -20,20 +20,22 @@ $pageTitle = 'Activity log';
 require __DIR__ . '/../../src/includes/header.php';
 ?>
 
-<h1>Activity log</h1>
-<p class="muted">Every report, claim, review and admin change is recorded here (<?= $total ?> entries).</p>
+<?= page_header('Activity log',
+    'A record of every report, claim decision and admin change, newest first. Entries can\'t be edited or deleted.',
+    '', 'Security Office · ' . $total . ' entries') ?>
 
-<div class="card table-wrap">
+<div class="table-card">
     <table class="table">
-        <thead><tr><th>When</th><th>User</th><th>Action</th><th>Item</th><th>Claim</th></tr></thead>
+        <caption class="visually-hidden">Activity log</caption>
+        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What happened</th><th scope="col">Item</th><th scope="col">Claim</th></tr></thead>
         <tbody>
         <?php foreach ($logs as $log): ?>
             <tr>
-                <td class="nowrap"><?= e(format_datetime($log['created_at'])) ?></td>
-                <td><?= e($log['full_name'] ?? 'Deleted user') ?></td>
-                <td><?= e($log['action']) ?></td>
-                <td><?= $log['item_id'] ? '<a href="' . e(url('item.php', ['id' => $log['item_id']])) . '">#' . (int) $log['item_id'] . '</a>' : '-' ?></td>
-                <td><?= $log['claim_id'] ? '<a href="' . e(url('admin/claim.php', ['id' => $log['claim_id']])) . '">#' . (int) $log['claim_id'] . '</a>' : '-' ?></td>
+                <td class="cell-primary nowrap"><time datetime="<?= e($log['created_at']) ?>"><?= e(format_datetime($log['created_at'])) ?></time></td>
+                <td data-label="Who"><?= e($log['full_name'] ?? 'Deleted user') ?></td>
+                <td data-label="What happened"><?= e($log['action']) ?></td>
+                <td data-label="Item"><?= $log['item_id'] ? '<a href="' . e(url('item.php', ['id' => $log['item_id']])) . '">#' . (int) $log['item_id'] . '</a>' : '<span class="muted">–</span>' ?></td>
+                <td data-label="Claim"><?= $log['claim_id'] ? '<a href="' . e(url('admin/claim.php', ['id' => $log['claim_id']])) . '">#' . (int) $log['claim_id'] . '</a>' : '<span class="muted">–</span>' ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

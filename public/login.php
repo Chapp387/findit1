@@ -34,36 +34,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $errors[] = 'Incorrect email or password.';
 }
 
-$pageTitle = 'Login';
+$pageTitle = 'Log in';
+$demoAccounts = [
+    ['Security Office', 'Admin · reviews claims', 'admin@findit.test', 'admin123'],
+    ['Chidi Okafor', 'Student', 'user@findit.test', 'user123'],
+];
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<div class="auth-wrap">
-    <div class="card form-card">
-        <h1>Log in</h1>
-        <p class="muted">Access your reports, matches and claims.</p>
-        <?= show_errors($errors) ?>
-        <form method="post" novalidate>
-            <?= csrf_field() ?>
-            <label>Email address
-                <input type="email" name="email" value="<?= e($email) ?>" required autofocus>
-            </label>
-            <label>Password
-                <input type="password" name="password" required>
-            </label>
-            <button type="submit" class="btn btn-primary btn-block">Log in</button>
-        </form>
-        <p class="center">No account yet? <a href="<?= e(url('register.php')) ?>">Register here</a></p>
-    </div>
+<div class="auth">
+    <aside class="auth__aside">
+        <a class="brand" href="<?= e(url('index.php')) ?>" aria-label="FindIt home"><?= logo() ?></a>
+        <h2>Your campus lost and found, in one place.</h2>
+        <ul class="auth__points">
+            <li><?= icon('search') ?><span><strong>See what's been handed in</strong>Every found item on campus, searchable by place and date.</span></li>
+            <li><?= icon('link') ?><span><strong>Get likely matches</strong>Post a lost report and we'll compare it with every new find.</span></li>
+            <li><?= icon('shield-check') ?><span><strong>Safe hand-over</strong>The Security Office checks each claim against a detail only the owner knows.</span></li>
+        </ul>
+        <p class="auth__note">Lost your password? Visit the Security Office in the Admin Block with your ID card.</p>
+    </aside>
 
-    <div class="card demo-box">
-        <h3>Demo accounts</h3>
-        <table>
-            <tr><th>Role</th><th>Email</th><th>Password</th></tr>
-            <tr><td>Admin (Security Office)</td><td><code>admin@findit.test</code></td><td><code>admin123</code></td></tr>
-            <tr><td>Student</td><td><code>user@findit.test</code></td><td><code>user123</code></td></tr>
-        </table>
-        <p class="muted small">Other demo users (password <code>user123</code>): aisha@findit.test, tunde@findit.test, ngozi@findit.test</p>
+    <div class="auth__main">
+        <div>
+            <h1>Welcome back</h1>
+            <p class="muted">Log in to follow your reports and claims.</p>
+        </div>
+
+        <?= show_errors($errors) ?>
+
+        <form method="post" class="form" novalidate>
+            <?= csrf_field() ?>
+            <?= field('Email address', 'email',
+                '<input type="email" id="email" name="email" value="' . e($email) . '" autocomplete="email" required autofocus>') ?>
+            <?= field('Password', 'password',
+                '<input type="password" id="password" name="password" autocomplete="current-password" required>') ?>
+            <button type="submit" class="btn btn-primary btn-lg btn-block">Log in</button>
+            <p class="auth__switch">New to FindIt? <a href="<?= e(url('register.php')) ?>">Create an account</a> with your matric or staff number.</p>
+        </form>
+
+        <section class="demo" aria-labelledby="demo-title">
+            <h2 id="demo-title">Trying the demo?</h2>
+            <p>Pick an account to fill in the form.</p>
+            <div class="demo__list">
+                <?php foreach ($demoAccounts as [$name, $role, $demoEmail, $demoPass]): ?>
+                    <button type="button" class="demo__btn" data-fill-email="<?= e($demoEmail) ?>" data-fill-password="<?= e($demoPass) ?>">
+                        <span class="avatar" aria-hidden="true"><?= e(mb_substr($name, 0, 1)) ?></span>
+                        <span><strong><?= e($name) ?></strong><span><?= e($role) ?> · <?= e($demoEmail) ?></span></span>
+                        <code><?= e($demoPass) ?></code>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+            <p class="demo__more">More demo users (password <code>user123</code>): aisha@findit.test, tunde@findit.test, ngozi@findit.test</p>
+        </section>
     </div>
 </div>
 

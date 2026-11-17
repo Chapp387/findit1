@@ -16,47 +16,68 @@ $claims = query('SELECT cl.*, i.title, i.held_at, i.photo, i.status AS item_stat
                  ORDER BY cl.created_at DESC', [$user['id']])->fetchAll();
 
 $pageTitle = 'My claims';
+
+/** Small progress line: Sent → Checked → Collected. */
+function claim_steps(string $status): string
+{
+    $steps = [
+        ['Sent', 'done'],
+        $status === 'rejected' ? ['Not approved', 'stop'] : ['Checked by Security Office', in_array($status, ['approved', 'collected'], true) ? 'done' : ''],
+    ];
+    if ($status !== 'rejected') {
+        $steps[] = ['Collected', $status === 'collected' ? 'done' : ''];
+    }
+    $html = '<ol class="claim-steps" aria-label="Claim progress">';
+    foreach ($steps as [$label, $state]) {
+        $iconName = $state === 'done' ? 'circle-check' : ($state === 'stop' ? 'circle-x' : 'circle');
+        $html .= '<li class="' . $state . '">' . icon($iconName) . e($label) . '</li>';
+    }
+    return $html . '</ol>';
+}
+
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<h1>My claims</h1>
-<p class="muted">Claims you made on found items. The Security Office reviews each claim before the item is released.</p>
+<?= page_header('My claims',
+    'Items you\'ve said are yours. The Security Office checks each claim before anything is handed over.',
+    button_link(url('items.php', ['type' => 'found']), 'Browse found items', 'secondary', 'search')) ?>
 
 <?php if (!$claims): ?>
-    <div class="card empty">
-        <p>You have not claimed any items yet.</p>
-        <a class="btn btn-primary" href="<?= e(url('items.php', ['type' => 'found'])) ?>">Browse found items</a>
-    </div>
+    <?= empty_state('clipboard-check', 'No claims yet',
+        'When you spot your item among the found items, open it and choose "Claim this item". You can follow its progress here.',
+        button_link(url('items.php', ['type' => 'found']), 'Look through found items', 'primary')) ?>
 <?php endif; ?>
 
-<div class="list">
+<div class="claim-list">
     <?php foreach ($claims as $claim): ?>
-        <article class="card claim-row">
-            <?= item_image($claim, 'thumb') ?>
-            <div class="grow">
+        <article class="claim-row">
+            <?= item_image($claim, 'thumb-sm') ?>
+            <div>
                 <h3><a href="<?= e(url('item.php', ['id' => $claim['item_id']])) ?>"><?= e($claim['title']) ?></a></h3>
-                <p class="meta">Claim #<?= (int) $claim['id'] ?> &middot; submitted <?= e(format_datetime($claim['created_at'])) ?></p>
-                <?php if ($claim['admin_note']): ?>
-                    <p><strong>Security Office note:</strong> <?= e($claim['admin_note']) ?></p>
-                <?php endif; ?>
+                <p class="cell-sub">Claim #<?= (int) $claim['id'] ?> · sent <?= e(format_datetime($claim['created_at'])) ?></p>
+                <?= claim_steps($claim['status']) ?>
 
                 <?php if ($claim['status'] === 'approved'): ?>
-                    <div class="alert alert-success">
-                        <strong>Approved!</strong>
-                        <?php if ($claim['held_at'] === 'finder'): ?>
-                            The finder is keeping the item. Contact <?= e($claim['finder_name']) ?>
-                            (prefers <?= e($claim['contact_preference']) ?>):
-                            <?= e($claim['finder_email']) ?><?= $claim['finder_phone'] ? ' &middot; ' . e($claim['finder_phone']) : '' ?>,
-                            or collect it through the Security Office.
-                        <?php else: ?>
-                            Collect your item at the Security Office. Bring your ID card and quote claim #<?= (int) $claim['id'] ?>.
-                        <?php endif; ?>
-                    </div>
+                    <?php if ($claim['held_at'] === 'finder'): ?>
+                        <?= alert('success', '<strong>Approved!</strong> The finder is keeping it for you. Contact '
+                            . e($claim['finder_name']) . ' (prefers ' . e($claim['contact_preference']) . '): '
+                            . e($claim['finder_email']) . ($claim['finder_phone'] ? ' · ' . e($claim['finder_phone']) : '')
+                            . ', or ask the Security Office to arrange the hand-over.') ?>
+                    <?php else: ?>
+                        <?= alert('success', '<strong>Approved!</strong> Collect it from the Security Office in the Admin Block. Bring your ID card and quote claim #'
+                            . (int) $claim['id'] . '.') ?>
+                    <?php endif; ?>
                 <?php elseif ($claim['status'] === 'collected'): ?>
-                    <p class="meta">Collected on <?= e(format_datetime($claim['collected_at'])) ?>. 🎉</p>
+                    <p class="hint"><?= icon('package-check') ?>Collected on <?= e(format_datetime($claim['collected_at'])) ?>. Glad it's back with you.</p>
+                <?php endif; ?>
+
+                <?php if ($claim['admin_note'] && $claim['status'] !== 'approved'): ?>
+                    <p class="hint"><strong>Note from the Security Office:</strong> <?= e($claim['admin_note']) ?></p>
+                <?php elseif ($claim['admin_note']): ?>
+                    <p class="hint"><strong>Note:</strong> <?= e($claim['admin_note']) ?></p>
                 <?php endif; ?>
             </div>
-            <div><?= badge($claim['status']) ?></div>
+            <?= badge($claim['status']) ?>
         </article>
     <?php endforeach; ?>
 </div>

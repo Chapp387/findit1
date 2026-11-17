@@ -65,63 +65,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && input('action') === 'password') {
     }
 }
 
-$pageTitle = 'My profile';
+$pageTitle = 'Profile & password';
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<h1>My profile</h1>
-<p class="muted">Member since <?= e(format_date($user['created_at'])) ?> &middot;
-   <?= badge($user['role'] === 'admin' ? 'admin' : $user['user_type']) ?></p>
+<?= page_header('Profile & password',
+    'These details are only seen by the Security Office, to contact you and to confirm who you are at hand-over.',
+    badge($user['role'] === 'admin' ? 'admin' : $user['user_type']),
+    'Member since ' . e(format_date($user['created_at']))) ?>
 
-<div class="two-col">
-    <div class="card form-card">
-        <h2>Personal details</h2>
+<div class="split split--wide-left">
+    <section class="form-card" aria-labelledby="details-title">
+        <h2 id="details-title" class="form-section__title">Your details</h2>
         <?= show_errors($errors) ?>
-        <form method="post" novalidate>
+        <form method="post" class="form" novalidate>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="details">
-            <label>Full name
-                <input type="text" name="full_name" value="<?= e($form['full_name']) ?>" maxlength="100" required>
-            </label>
-            <label>Email address
-                <input type="email" name="email" value="<?= e($form['email']) ?>" maxlength="150" required>
-            </label>
-            <label>Phone
-                <input type="tel" name="phone" value="<?= e($form['phone']) ?>" maxlength="20">
-            </label>
+            <?= field('Full name', 'full_name',
+                '<input type="text" id="full_name" name="full_name" value="' . e($form['full_name']) . '" maxlength="100" autocomplete="name" required>') ?>
             <div class="form-row">
-                <label>I am a
-                    <select name="user_type">
-                        <option value="student"<?= selected($form['user_type'], 'student') ?>>Student</option>
-                        <option value="staff"<?= selected($form['user_type'], 'staff') ?>>Staff</option>
-                    </select>
-                </label>
-                <label>Matric / Staff number
-                    <input type="text" name="matric_or_staff_no" value="<?= e($form['matric_or_staff_no']) ?>" maxlength="30" required>
-                </label>
+                <?= field('Email address', 'email',
+                    '<input type="email" id="email" name="email" value="' . e($form['email']) . '" maxlength="150" autocomplete="email" required>') ?>
+                <?= field('Phone <span class="optional">(optional)</span>', 'phone',
+                    '<input type="tel" id="phone" name="phone" value="' . e($form['phone']) . '" maxlength="20" autocomplete="tel">') ?>
             </div>
-            <button type="submit" class="btn btn-primary">Save changes</button>
+            <div class="form-row">
+                <?= field('I am a', 'user_type',
+                    '<select id="user_type" name="user_type">'
+                    . '<option value="student"' . selected($form['user_type'], 'student') . '>Student</option>'
+                    . '<option value="staff"' . selected($form['user_type'], 'staff') . '>Member of staff</option></select>') ?>
+                <?= field('Matric or staff number', 'matric_or_staff_no',
+                    '<input type="text" id="matric_or_staff_no" name="matric_or_staff_no" value="' . e($form['matric_or_staff_no']) . '" maxlength="30" required>') ?>
+            </div>
+            <div class="form-actions"><button type="submit" class="btn btn-primary">Save details</button></div>
         </form>
-    </div>
+    </section>
 
-    <div class="card form-card">
-        <h2>Change password</h2>
+    <section class="form-card" aria-labelledby="password-title">
+        <h2 id="password-title" class="form-section__title">Change password</h2>
         <?= show_errors($pwErrors) ?>
-        <form method="post" novalidate>
+        <form method="post" class="form" novalidate>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="password">
-            <label>Current password
-                <input type="password" name="current_password" required>
-            </label>
-            <label>New password
-                <input type="password" name="new_password" minlength="6" required>
-            </label>
-            <label>Confirm new password
-                <input type="password" name="new_password_confirm" minlength="6" required>
-            </label>
-            <button type="submit" class="btn btn-primary">Change password</button>
+            <?= field('Current password', 'current_password',
+                '<input type="password" id="current_password" name="current_password" autocomplete="current-password" required>') ?>
+            <?= field('New password', 'new_password',
+                '<input type="password" id="new_password" name="new_password" minlength="6" autocomplete="new-password" required aria-describedby="new_password-hint">',
+                'At least 6 characters. You\'ll stay logged in on this device.') ?>
+            <?= field('Type the new password again', 'new_password_confirm',
+                '<input type="password" id="new_password_confirm" name="new_password_confirm" minlength="6" autocomplete="new-password" required>') ?>
+            <div class="form-actions"><button type="submit" class="btn btn-secondary">Update password</button></div>
         </form>
-    </div>
+    </section>
 </div>
 
 <?php require __DIR__ . '/../src/includes/footer.php'; ?>

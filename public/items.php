@@ -74,73 +74,101 @@ $items = query("SELECT i.id, i.type, i.title, i.event_date, i.photo, i.status, c
 // Filters to keep in links (drop empty values).
 $keep = array_filter($filters, fn($v) => $v !== '' && $v !== 0);
 
-$pageTitle = 'Browse ' . $filters['type'] . ' items';
+$pageTitle = $filters['type'] === 'found' ? 'Found items' : 'Lost reports';
+$isFound   = $filters['type'] === 'found';
+
+// Human-readable list of the active filters, shown above the results.
+$activeFilters = [];
+foreach ($categories as $c) {
+    if ((int) $c['id'] === $filters['category']) { $activeFilters[] = $c['name']; }
+}
+foreach ($locations as $l) {
+    if ((int) $l['id'] === $filters['location']) { $activeFilters[] = $l['name']; }
+}
+if (valid_date($filters['from'])) { $activeFilters[] = 'from ' . format_date($filters['from']); }
+if (valid_date($filters['to']))   { $activeFilters[] = 'to ' . format_date($filters['to']); }
+if ($filters['status'] !== '')    { $activeFilters[] = ucfirst($filters['status']); }
+$moreFiltersOpen = (bool) $activeFilters;
+
+$categoryOptions = '<option value="0">All categories</option>';
+foreach ($categories as $c) {
+    $categoryOptions .= '<option value="' . (int) $c['id'] . '"' . selected($filters['category'], $c['id']) . '>' . e($c['name']) . '</option>';
+}
+$locationOptions = '<option value="0">Anywhere on campus</option>';
+foreach ($locations as $l) {
+    $locationOptions .= '<option value="' . (int) $l['id'] . '"' . selected($filters['location'], $l['id']) . '>' . e($l['name']) . '</option>';
+}
+$statusOptions = '<option value="">Any status (not closed)</option>';
+foreach (ITEM_STATUSES as $st) {
+    $statusOptions .= '<option value="' . e($st) . '"' . selected($filters['status'], $st) . '>' . e(ucfirst($st)) . '</option>';
+}
+
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<h1>Browse items</h1>
+<?= page_header(
+    $isFound ? 'Found on campus' : 'Lost on campus',
+    $isFound ? 'Things people have found and reported. If one is yours, open it and claim it.'
+             : 'Things people are looking for. Recognise one? Report it as found and the owner will see it.',
+    $isFound ? button_link(url('report.php', ['type' => 'lost']), 'Post a lost report', 'secondary', 'plus')
+             : button_link(url('report.php', ['type' => 'found']), 'I found something', 'secondary', 'plus')
+) ?>
 
-<div class="tabs big">
-    <a href="<?= e(url('items.php', ['type' => 'found'] + $keep)) ?>" class="<?= $filters['type'] === 'found' ? 'active' : '' ?>">Found items</a>
-    <a href="<?= e(url('items.php', ['type' => 'lost'] + $keep)) ?>" class="<?= $filters['type'] === 'lost' ? 'active' : '' ?>">Lost items</a>
-</div>
+<nav class="segmented segmented--spaced" aria-label="Item type">
+    <a href="<?= e(url('items.php', ['type' => 'found'] + $keep)) ?>"<?= $isFound ? ' aria-current="page"' : '' ?>><?= icon('hand-heart') ?>Found items</a>
+    <a class="seg-lost" href="<?= e(url('items.php', ['type' => 'lost'] + $keep)) ?>"<?= !$isFound ? ' aria-current="page"' : '' ?>><?= icon('search') ?>Lost reports</a>
+</nav>
 
-<form method="get" class="card filters">
+<form method="get" class="toolbar<?= $moreFiltersOpen ? ' is-open' : '' ?>" role="search" aria-label="Filter items">
     <input type="hidden" name="type" value="<?= e($filters['type']) ?>">
-    <label class="grow">Keyword
-        <input type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="e.g. charger, wallet, Samsung">
-    </label>
-    <label>Category
-        <select name="category">
-            <option value="0">All</option>
-            <?php foreach ($categories as $c): ?>
-                <option value="<?= (int) $c['id'] ?>"<?= selected($filters['category'], $c['id']) ?>><?= e($c['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label>Location
-        <select name="location">
-            <option value="0">All</option>
-            <?php foreach ($locations as $l): ?>
-                <option value="<?= (int) $l['id'] ?>"<?= selected($filters['location'], $l['id']) ?>><?= e($l['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label>From
-        <input type="date" name="from" value="<?= e($filters['from']) ?>">
-    </label>
-    <label>To
-        <input type="date" name="to" value="<?= e($filters['to']) ?>">
-    </label>
-    <label>Status
-        <select name="status">
-            <option value="">Any (not closed)</option>
-            <?php foreach (ITEM_STATUSES as $s): ?>
-                <option value="<?= e($s) ?>"<?= selected($filters['status'], $s) ?>><?= e(ucfirst($s)) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <div class="filter-actions">
-        <button type="submit" class="btn btn-primary">Search</button>
-        <a href="<?= e(url('items.php', ['type' => $filters['type']])) ?>" class="btn btn-outline">Reset</a>
+    <div class="toolbar__row">
+        <div class="field field--search">
+            <label for="q">Search</label>
+            <div class="search-input"><?= icon('search') ?>
+                <input type="search" id="q" name="q" value="<?= e($filters['q']) ?>" placeholder="Try &quot;keys&quot;, &quot;ID card&quot; or a brand">
+            </div>
+        </div>
+        <button type="button" class="btn btn-secondary toolbar__toggle" aria-expanded="<?= $moreFiltersOpen ? 'true' : 'false' ?>" aria-controls="more-filters">
+            <?= icon('sliders-horizontal') ?>Filters<?= $activeFilters ? ' (' . count($activeFilters) . ')' : '' ?>
+        </button>
+        <div class="toolbar__more" id="more-filters">
+            <?= field('Category', 'category', '<select id="category" name="category">' . $categoryOptions . '</select>') ?>
+            <?= field('Place', 'location', '<select id="location" name="location">' . $locationOptions . '</select>') ?>
+            <?= field('From', 'from', '<input type="date" id="from" name="from" value="' . e($filters['from']) . '">', '', 'field--date') ?>
+            <?= field('To', 'to', '<input type="date" id="to" name="to" value="' . e($filters['to']) . '">', '', 'field--date') ?>
+            <?= field('Status', 'status', '<select id="status" name="status">' . $statusOptions . '</select>') ?>
+        </div>
+        <div class="toolbar__actions">
+            <button type="submit" class="btn btn-primary">Show results</button>
+            <?php if (count($keep) > 1): // more than just the type tab ?>
+                <a href="<?= e(url('items.php', ['type' => $filters['type']])) ?>" class="btn btn-ghost">Clear</a>
+            <?php endif; ?>
+        </div>
     </div>
 </form>
 
-<p class="muted"><?= $total ?> <?= e($filters['type']) ?> item<?= $total === 1 ? '' : 's' ?> found.</p>
+<div class="results-bar" aria-live="polite">
+    <p><strong><?= $total ?> <?= e($filters['type']) ?> item<?= $total === 1 ? '' : 's' ?></strong>
+        <?= $filters['q'] !== '' ? ' matching “' . e($filters['q']) . '”' : '' ?></p>
+    <?php if ($activeFilters): ?>
+        <div class="filter-chips"><?php foreach ($activeFilters as $f): ?><span class="filter-chip"><?= e($f) ?></span><?php endforeach; ?></div>
+    <?php endif; ?>
+</div>
 
 <?php if ($items): ?>
     <div class="grid">
         <?php foreach ($items as $item) echo item_card($item); ?>
     </div>
     <?= pagination($page, $totalPages, 'items.php', $keep) ?>
+<?php elseif ($isFound): ?>
+    <?= empty_state('package', 'Nothing found that fits yet',
+        'Try fewer words or a wider date range. If it still isn\'t here, post a lost report: we\'ll keep checking new finds and show you likely matches.',
+        button_link(url('report.php', ['type' => 'lost']), 'Post a lost report', 'primary', 'plus')
+        . button_link(url('items.php', ['type' => 'found']), 'Clear filters', 'secondary')) ?>
 <?php else: ?>
-    <div class="empty card">
-        <p>No items match your search.</p>
-        <?php if ($filters['type'] === 'found'): ?>
-            <p>Can't find your item? <a href="<?= e(url('report.php', ['type' => 'lost'])) ?>">Report it as lost</a>
-               and we'll show you matches when someone finds it.</p>
-        <?php endif; ?>
-    </div>
+    <?= empty_state('search', 'No lost reports match',
+        'Try a different word or clear the filters to see everything people are looking for.',
+        button_link(url('items.php', ['type' => 'lost']), 'Clear filters', 'secondary')) ?>
 <?php endif; ?>
 
 <?php require __DIR__ . '/../src/includes/footer.php'; ?>

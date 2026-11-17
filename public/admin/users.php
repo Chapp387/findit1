@@ -45,60 +45,76 @@ $users = query("SELECT u.*,
                 FROM users u $where
                 ORDER BY u.role = 'admin' DESC, u.full_name", $params)->fetchAll();
 
-$pageTitle = 'Manage users';
+$pageTitle = 'People';
 require __DIR__ . '/../../src/includes/header.php';
 ?>
 
-<h1>Users</h1>
+<?= page_header('People',
+    'Everyone with a FindIt account. Make someone an admin when they join the Security Office team.',
+    '', 'Security Office') ?>
 
-<form method="get" class="card filters">
-    <label class="grow">Search
-        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Name, email or matric/staff number">
-    </label>
-    <div class="filter-actions">
-        <button class="btn btn-primary">Search</button>
-        <a class="btn btn-outline" href="<?= e(url('admin/users.php')) ?>">Reset</a>
+<form method="get" class="toolbar" role="search" aria-label="Search people">
+    <div class="toolbar__row">
+        <div class="field field--search">
+            <label for="q">Search</label>
+            <div class="search-input"><?= icon('search') ?>
+                <input type="search" id="q" name="q" value="<?= e($q) ?>" placeholder="Name, email, matric or staff number">
+            </div>
+        </div>
+        <div class="toolbar__actions">
+            <button class="btn btn-primary" type="submit">Search</button>
+            <?php if ($q !== ''): ?><a class="btn btn-ghost" href="<?= e(url('admin/users.php')) ?>">Clear</a><?php endif; ?>
+        </div>
     </div>
 </form>
 
-<div class="card table-wrap">
+<div class="results-bar"><p><strong><?= count($users) ?> <?= count($users) === 1 ? 'person' : 'people' ?></strong><?= $q !== '' ? ' matching “' . e($q) . '”' : '' ?></p></div>
+
+<?php if (!$users): ?>
+    <?= empty_state('users', 'Nobody matches that search', 'Check the spelling, or search by email or matric number instead.') ?>
+<?php else: ?>
+<div class="table-card">
     <table class="table">
-        <thead><tr><th>Name</th><th>Email / Phone</th><th>Type</th><th>Role</th><th>Reports</th><th>Claims</th><th>Joined</th><th>Actions</th></tr></thead>
+        <caption class="visually-hidden">People with accounts</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Type</th><th scope="col">Role</th><th scope="col" class="num">Reports</th><th scope="col" class="num">Claims</th><th scope="col">Joined</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
         <?php foreach ($users as $u): ?>
             <tr>
-                <td><strong><?= e($u['full_name']) ?></strong><div class="meta"><?= e($u['matric_or_staff_no']) ?></div></td>
-                <td><?= e($u['email']) ?><div class="meta"><?= e($u['phone'] ?? '') ?></div></td>
-                <td><?= badge($u['user_type']) ?></td>
-                <td><?= badge($u['role']) ?></td>
-                <td><?= (int) $u['item_count'] ?></td>
-                <td><?= (int) $u['claim_count'] ?></td>
-                <td class="nowrap"><?= e(format_date($u['created_at'])) ?></td>
-                <td class="actions-cell">
+                <td class="cell-primary">
+                    <div class="cell-main">
+                        <span class="avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($u['full_name'], 0, 1))) ?></span>
+                        <div><strong><?= e($u['full_name']) ?></strong><span class="cell-sub"><?= e($u['matric_or_staff_no']) ?></span></div>
+                    </div>
+                </td>
+                <td data-label="Contact"><?= e($u['email']) ?><span class="cell-sub"><?= e($u['phone'] ?? '') ?></span></td>
+                <td data-label="Type"><?= badge($u['user_type']) ?></td>
+                <td data-label="Role"><?= badge($u['role']) ?></td>
+                <td data-label="Reports" class="num"><?= (int) $u['item_count'] ?></td>
+                <td data-label="Claims" class="num"><?= (int) $u['claim_count'] ?></td>
+                <td data-label="Joined" class="nowrap"><?= e(format_date($u['created_at'])) ?></td>
+                <td class="actions">
                     <?php if ((int) $u['id'] === (int) $admin['id']): ?>
-                        <span class="muted small">(you)</span>
+                        <span class="muted small">This is you</span>
                     <?php else: ?>
                         <form method="post" class="inline">
                             <?= csrf_field() ?>
                             <input type="hidden" name="action" value="role">
                             <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
-                            <button class="btn btn-sm btn-outline"><?= $u['role'] === 'admin' ? 'Demote' : 'Make admin' ?></button>
+                            <button class="btn btn-sm btn-secondary" type="submit"><?= $u['role'] === 'admin' ? 'Remove admin' : 'Make admin' ?></button>
                         </form>
-                        <form method="post" class="inline" data-confirm="Delete this user and ALL their reports and claims?">
+                        <form method="post" class="inline" data-confirm="Delete <?= e($u['full_name']) ?> and all their reports and claims? This can't be undone.">
                             <?= csrf_field() ?>
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
-                            <button class="btn btn-sm btn-danger">Delete</button>
+                            <button class="btn btn-sm btn-danger" type="submit"><?= icon('trash-2') ?>Delete</button>
                         </form>
                     <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$users): ?>
-            <tr><td colspan="8" class="empty">No users found.</td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
 </div>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../../src/includes/footer.php'; ?>

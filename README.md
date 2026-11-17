@@ -34,7 +34,8 @@ recorded by the finder before the item is released.
 |---|---|
 | Language | PHP 8.2 (no framework, no Composer packages) |
 | Database | MySQL 8 (InnoDB, utf8mb4, foreign keys), accessed with PDO prepared statements |
-| Front end | Server-rendered PHP pages, one CSS file, a little vanilla JavaScript (photo preview, confirm dialogs) |
+| Front end | Server-rendered PHP pages, one CSS file with design tokens, a little vanilla JavaScript (`public/assets/js/app.js`) |
+| Design | Own design system ([docs/DESIGN.md](docs/DESIGN.md)), self-hosted Instrument Sans font, inline Lucide SVG icons; no CDN at runtime |
 | Auth | PHP sessions, `password_hash()` / `password_verify()` |
 | Deployment | Docker (php:8.2-apache + mysql:8), Docker Compose, Dokploy + Traefik, or XAMPP/WAMP |
 
@@ -51,14 +52,19 @@ findit/
 │   ├── report.php          report lost / found (also edit)
 │   ├── my-items.php, claim.php, my-claims.php
 │   ├── admin/              Security Office panel (index, items, claims, claim, users, categories, locations, activity)
-│   ├── assets/css/style.css
+│   ├── assets/css/style.css   the whole stylesheet (tokens at the top)
+│   ├── assets/js/app.js       menu toggle, photo preview, confirm dialogs, demo-login fill
+│   ├── assets/fonts/          Instrument Sans (woff2) + OFL licence
+│   ├── assets/img/            logo.svg, favicon.svg
 │   └── uploads/            item photos (.htaccess blocks script execution)
 ├── src/
 │   ├── config.php          settings (DB_* environment variables with XAMPP defaults)
 │   ├── init.php            bootstrap: session, includes, CSRF check
-│   └── includes/           db.php, auth.php, csrf.php, helpers.php, matching.php, header.php, footer.php, lookup-admin.php
+│   └── includes/           db.php, auth.php, csrf.php, helpers.php, matching.php,
+│                           ui.php (partials: icon(), item_card(), badge(), page_header(), empty_state() …),
+│                           icons.php (Lucide icon shapes), header.php, footer.php, lookup-admin.php
 ├── database/database.sql   schema + demo data
-├── docs/                   project report and diagrams
+├── docs/                   project report, DESIGN.md, diagrams (+ PNG exports), screenshots
 ├── Dockerfile, docker-compose.yml, docker-compose.prod.yml
 └── .env.example
 ```
@@ -155,4 +161,14 @@ Data is kept in the named volumes `db_data` (database) and `uploads` (photos) be
 ## Documentation
 
 - [Project report (Chapters 1–5)](docs/report.md)
-- [Diagrams](docs/diagrams/) – ERD, use case, DFD level 0 and 1, flowcharts, system architecture
+- [Design system](docs/DESIGN.md) – identity, colours, type, tokens, components, rules
+- [Diagrams](docs/diagrams/) – ERD, use case, DFD level 0 and 1, flowcharts, system architecture (PNG exports in `docs/diagrams/png/`)
+- [Screenshots](docs/screenshots/) – every page as visitor, user and admin, desktop and phone
+
+## Credits and licences
+
+- **Icons:** [Lucide](https://lucide.dev) (lucide-static v1.74.0), ISC License, Copyright (c) Lucide Icons and Contributors.
+  Only the icons used are copied into `src/includes/icons.php` and printed inline with `icon('name')`.
+  The ISC licence permits use, copying, modification and distribution provided the copyright and permission notice are kept.
+- **Font:** [Instrument Sans](https://github.com/Instrument/instrument-sans) by The Instrument Sans Project Authors,
+  SIL Open Font License 1.1 (full text in `public/assets/fonts/OFL.txt`).

@@ -23,75 +23,98 @@ $userCount = (int) query('SELECT COUNT(*) FROM users')->fetchColumn();
 $recoveryRate = $stats['found'] > 0 ? round($stats['returned'] / $stats['found'] * 100) : 0;
 
 $perCategory = query('SELECT c.name, COUNT(i.id) AS total,
-                             SUM(i.type = "lost") AS lost, SUM(i.type = "found") AS found
+                             COALESCE(SUM(i.type = "lost"), 0) AS lost, COALESCE(SUM(i.type = "found"), 0) AS found
                       FROM categories c LEFT JOIN items i ON i.category_id = c.id
                       GROUP BY c.id, c.name ORDER BY total DESC, c.name')->fetchAll();
-$maxPerCategory = max(1, ...array_map('intval', array_column($perCategory, 'total')));
 
 $recent = query('SELECT a.*, u.full_name FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
-                 ORDER BY a.created_at DESC, a.id DESC LIMIT 10')->fetchAll();
+                 ORDER BY a.created_at DESC, a.id DESC LIMIT 8')->fetchAll();
 
-$pageTitle = 'Admin overview';
+// The oldest pending claims first: these need a decision.
+$queue = query('SELECT cl.id, cl.created_at, i.title, i.photo, c.name AS category_name, u.full_name AS claimant_name
+                FROM claims cl
+                JOIN items i ON i.id = cl.item_id
+                JOIN categories c ON c.id = i.category_id
+                JOIN users u ON u.id = cl.claimant_id
+                WHERE cl.status = "pending" ORDER BY cl.created_at ASC LIMIT 5')->fetchAll();
+
+/** Initials for the activity list. */
+function initials(?string $name): string
+{
+    $out = '';
+    foreach (array_slice(preg_split('/\s+/', trim($name ?? '?')), 0, 2) as $part) {
+        $out .= mb_strtoupper(mb_substr($part, 0, 1));
+    }
+    return $out;
+}
+
+$pageTitle = 'Security Office';
 require __DIR__ . '/../../src/includes/header.php';
 ?>
 
-<div class="section-head">
-    <h1>Security Office overview</h1>
-    <a class="btn btn-success" href="<?= e(url('report.php', ['type' => 'found', 'desk' => 1])) ?>">+ Log handed-in item</a>
-</div>
+<?= page_header('Overview',
+    $pendingClaims ? $pendingClaims . ' claim' . ($pendingClaims === 1 ? ' needs' : 's need') . ' a decision, and ' . $approvedWaiting . ' approved item' . ($approvedWaiting === 1 ? ' is' : 's are') . ' waiting to be collected.'
+                   : 'No claims waiting for a decision. ' . $approvedWaiting . ' approved item' . ($approvedWaiting === 1 ? ' is' : 's are') . ' waiting to be collected.',
+    button_link(url('report.php', ['type' => 'found', 'desk' => 1]), 'Log a handed-in item', 'primary', 'plus'),
+    'Security Office') ?>
 
 <div class="stats">
-    <div class="stat card"><strong><?= (int) $stats['lost'] ?></strong><span>Lost reports</span></div>
-    <div class="stat card"><strong><?= (int) $stats['found'] ?></strong><span>Found reports</span></div>
-    <div class="stat card"><strong><?= (int) $stats['open_items'] ?></strong><span>Open</span></div>
-    <div class="stat card"><strong><?= (int) $stats['matched'] ?></strong><span>Matched</span></div>
-    <div class="stat card"><strong><?= (int) $stats['claimed'] ?></strong><span>Claimed (awaiting pickup)</span></div>
-    <div class="stat card"><strong><?= (int) $stats['returned'] ?></strong><span>Returned</span></div>
-    <a class="stat card highlight" href="<?= e(url('admin/claims.php')) ?>"><strong><?= $pendingClaims ?></strong><span>Pending claims</span></a>
-    <div class="stat card"><strong><?= $recoveryRate ?>%</strong><span>Recovery rate (returned / found)</span></div>
+    <?= stat_tile('Claims to review', $pendingClaims, 'clipboard-check', url('admin/claims.php'), 'Oldest first', $pendingClaims ? 'action' : '') ?>
+    <?= stat_tile('Awaiting pickup', (int) $stats['claimed'], 'hourglass', url('admin/claims.php', ['status' => 'approved'])) ?>
+    <?= stat_tile('Open reports', (int) $stats['open_items'], 'circle', url('admin/items.php', ['status' => 'open'])) ?>
+    <?= stat_tile('Matched', (int) $stats['matched'], 'link', url('admin/items.php', ['status' => 'matched'])) ?>
+    <?= stat_tile('Returned', (int) $stats['returned'], 'check-check', url('admin/items.php', ['status' => 'returned'])) ?>
+    <?= stat_tile('Recovery rate', $recoveryRate . '%', 'badge-check', null, $stats['returned'] . ' of ' . $stats['found'] . ' found items returned', 'good') ?>
 </div>
 
-<?php if ($pendingClaims || $approvedWaiting): ?>
-    <div class="alert alert-info">
-        <?= $pendingClaims ?> claim(s) waiting for review, <?= $approvedWaiting ?> approved claim(s) waiting for collection.
-        <a href="<?= e(url('admin/claims.php')) ?>">Open claims queue &rarr;</a>
-    </div>
-<?php endif; ?>
-
-<div class="two-col">
-    <section class="card">
-        <h2>Items per category</h2>
-        <div class="bars">
-            <?php foreach ($perCategory as $row): ?>
-                <div class="bar-row">
-                    <span class="bar-label"><?= e($row['name']) ?></span>
-                    <span class="bar"><span style="width: <?= round($row['total'] / $maxPerCategory * 100) ?>%"></span></span>
-                    <span class="bar-value" title="<?= (int) $row['lost'] ?> lost, <?= (int) $row['found'] ?> found"><?= (int) $row['total'] ?></span>
-                </div>
-            <?php endforeach; ?>
+<div class="split">
+    <section class="panel" aria-labelledby="queue-title">
+        <div class="panel-head">
+            <h2 id="queue-title">Waiting for review</h2>
+            <a href="<?= e(url('admin/claims.php')) ?>">Claims queue</a>
         </div>
+        <?php if ($queue): ?>
+            <ul class="recent-list">
+                <?php foreach ($queue as $q): ?>
+                    <li>
+                        <?= item_image($q, 'thumb-sm') ?>
+                        <div class="recent-list__text">
+                            <a class="stretched" href="<?= e(url('admin/claim.php', ['id' => $q['id']])) ?>">Claim #<?= (int) $q['id'] ?>: <?= e($q['title']) ?></a>
+                            <small><?= e($q['claimant_name']) ?> · sent <?= e(format_datetime($q['created_at'])) ?></small>
+                        </div>
+                        <?= icon('chevron-right') ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php else: ?>
+            <p class="muted small">All caught up. New claims will appear here.</p>
+        <?php endif; ?>
+
+        <hr>
+        <div class="panel-head">
+            <h2>Items per category</h2>
+            <span class="muted small"><?= (int) $stats['lost'] ?> lost · <?= (int) $stats['found'] ?> found</span>
+        </div>
+        <?= bar_chart_svg($perCategory, 'Items per category') ?>
     </section>
 
-    <section class="card">
-        <div class="section-head">
-            <h2>Recent activity</h2>
-            <a href="<?= e(url('admin/activity.php')) ?>">Full log &rarr;</a>
+    <section class="panel" aria-labelledby="activity-title">
+        <div class="panel-head">
+            <h2 id="activity-title">Recent activity</h2>
+            <a href="<?= e(url('admin/activity.php')) ?>">Full log</a>
         </div>
         <ul class="activity">
             <?php foreach ($recent as $log): ?>
                 <li>
-                    <strong><?= e($log['full_name'] ?? 'Deleted user') ?></strong>
-                    <?= e($log['action']) ?>
-                    <?php if ($log['item_id']): ?>
-                        <a href="<?= e(url('item.php', ['id' => $log['item_id']])) ?>">view</a>
-                    <?php endif; ?>
-                    <span class="meta"><?= e(format_datetime($log['created_at'])) ?></span>
+                    <span class="avatar" aria-hidden="true"><?= e(initials($log['full_name'] ?? 'Deleted user')) ?></span>
+                    <span><strong><?= e($log['full_name'] ?? 'Deleted user') ?></strong> <?= e(lcfirst($log['action'])) ?>
+                        <?php if ($log['item_id']): ?><a href="<?= e(url('item.php', ['id' => $log['item_id']])) ?>">View</a><?php endif; ?></span>
+                    <time datetime="<?= e($log['created_at']) ?>"><?= e(format_datetime($log['created_at'])) ?></time>
                 </li>
             <?php endforeach; ?>
         </ul>
+        <p class="muted small panel-foot"><?= $userCount ?> people have accounts. <a href="<?= e(url('admin/users.php')) ?>">Manage people</a></p>
     </section>
 </div>
-
-<p class="muted"><?= $userCount ?> registered users &middot; <a href="<?= e(url('admin/users.php')) ?>">Manage users</a></p>
 
 <?php require __DIR__ . '/../../src/includes/footer.php'; ?>

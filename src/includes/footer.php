@@ -1,39 +1,30 @@
-<?php /** FindIt - Page footer. */ ?>
-</main>
+<?php
+/** FindIt - App shell, bottom part: closes <main> and prints the footer. */
+?>
+    </main>
+<?php if (!empty($inAdmin)): ?>
+</div>
+<?php endif; ?>
 
 <footer class="site-footer">
-    <div class="container">
-        <p><strong>FindIt</strong> &middot; Campus Lost and Found Management System</p>
-        <p class="muted">Found something? Hand it in at the Security Office or report it online.</p>
+    <div class="<?= !empty($inAdmin) ? 'topbar__inner--wide' : 'container' ?> site-footer__inner">
+        <div class="site-footer__brand">
+            <?= logo() ?>
+            <p>The campus lost and found service. Report it once, and the Security Office helps get it back to the right person.</p>
+        </div>
+        <div class="site-footer__col">
+            <h2>Found something?</h2>
+            <p>Report it here, or hand it in at the Security Office in the Admin Block. Keep one detail to yourself so the owner can prove it's theirs.</p>
+        </div>
+        <div class="site-footer__col">
+            <h2>Quick links</h2>
+            <ul>
+                <li><a href="<?= e(url('items.php')) ?>">Browse found items</a></li>
+                <li><a href="<?= e(url('report.php', ['type' => 'lost'])) ?>">Report something lost</a></li>
+                <li><a href="<?= e(url('report.php', ['type' => 'found'])) ?>">Report something found</a></li>
+            </ul>
+        </div>
     </div>
 </footer>
-
-<script>
-// Show a preview of the chosen photo before the form is submitted.
-document.querySelectorAll('input[type=file][data-preview]').forEach(function (input) {
-    input.addEventListener('change', function () {
-        var img = document.getElementById(input.dataset.preview);
-        if (input.files && input.files[0]) {
-            if (input.files[0].size > 2 * 1024 * 1024) {
-                alert('This photo is larger than 2 MB. Please choose a smaller one.');
-                input.value = '';
-                img.hidden = true;
-                return;
-            }
-            img.src = URL.createObjectURL(input.files[0]);
-            img.hidden = false;
-        }
-    });
-});
-
-// Ask for confirmation before dangerous actions (delete, reject, ...).
-document.querySelectorAll('form[data-confirm]').forEach(function (form) {
-    form.addEventListener('submit', function (event) {
-        if (!confirm(form.dataset.confirm)) {
-            event.preventDefault();
-        }
-    });
-});
-</script>
 </body>
 </html>

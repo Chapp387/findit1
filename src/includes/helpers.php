@@ -49,14 +49,21 @@ function url(string $path = '', array $params = []): string
     return $link;
 }
 
-/** Top-menu link; gets class="active" when it is the current page. */
-function nav_link(string $path, string $label): string
+/**
+ * Navigation link. The link for the current page gets aria-current="page"
+ * (screen readers announce it, and the CSS styles it as active).
+ * $match lets a section stay active on sub-pages, e.g. 'admin/claim' for claim.php.
+ */
+function nav_link(string $path, string $label, string $iconName = '', string $extra = '', array $match = []): string
 {
     $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
     $isActive    = $currentPath === url($path);
-    return '<a href="' . e(url($path)) . '"' . ($isActive ? ' class="active"' : '') . '>' . e($label) . '</a>';
+    foreach ($match as $alsoActive) {
+        $isActive = $isActive || $currentPath === url($alsoActive);
+    }
+    return '<a href="' . e(url($path)) . '"' . ($isActive ? ' aria-current="page"' : '') . '>'
+         . ($iconName !== '' ? icon($iconName) : '') . '<span>' . e($label) . '</span>' . $extra . '</a>';
 }
-
 
 /** Send the browser to another page and stop. */
 function redirect(string $path, array $params = []): void
@@ -113,17 +120,17 @@ function valid_date(string $date): bool
     return $d && $d->format('Y-m-d') === $date;
 }
 
-/** Print the list of validation errors above a form. */
+/** Print the list of validation errors above a form (uses the alert() partial). */
 function show_errors(array $errors): string
 {
     if (!$errors) {
         return '';
     }
-    $html = '<div class="alert alert-danger"><strong>Please fix the following:</strong><ul>';
+    $html = '<strong>' . (count($errors) === 1 ? 'One thing needs fixing:' : count($errors) . ' things need fixing:') . '</strong><ul>';
     foreach ($errors as $error) {
         $html .= '<li>' . e($error) . '</li>';
     }
-    return $html . '</ul></div>';
+    return alert('danger', $html . '</ul>');
 }
 
 /* ------------------------------------------------------------------ */
@@ -146,32 +153,6 @@ function format_datetime(?string $date): string
 /*  Display helpers                                                    */
 /* ------------------------------------------------------------------ */
 
-/** Coloured badge for an item type, item status or claim status. */
-function badge(string $value): string
-{
-    return '<span class="badge badge-' . e($value) . '">' . e(ucfirst($value)) . '</span>';
-}
-
-/** Emoji used as a placeholder picture when an item has no photo. */
-function category_icon(?string $category): string
-{
-    $icons = [
-        'Electronics' => '💻', 'Phones' => '📱', 'ID Cards' => '🪪', 'Documents' => '📄',
-        'Keys' => '🔑', 'Bags' => '🎒', 'Wallets & Purses' => '👛', 'Books & Notes' => '📚',
-        'Clothing' => '👕', 'Jewelry & Accessories' => '💍',
-    ];
-    return $icons[$category ?? ''] ?? '📦';
-}
-
-/** Photo <img> tag, or the category placeholder. */
-function item_image(array $item, string $class = 'card-img'): string
-{
-    if (!empty($item['photo'])) {
-        return '<img class="' . $class . '" src="' . e(url('uploads/' . $item['photo'])) . '" alt="' . e($item['title']) . '">';
-    }
-    return '<div class="' . $class . ' placeholder" aria-hidden="true">' . category_icon($item['category_name'] ?? null) . '</div>';
-}
-
 /** Shorten long text for cards. */
 function excerpt(string $text, int $length = 110): string
 {
@@ -184,19 +165,28 @@ function excerpt(string $text, int $length = 110): string
 /* ------------------------------------------------------------------ */
 
 /**
- * Print page links. $params are the current GET filters to keep.
+ * Page links with previous/next. $params are the current GET filters to keep.
  */
 function pagination(int $page, int $totalPages, string $path, array $params = []): string
 {
     if ($totalPages <= 1) {
         return '';
     }
-    $html = '<nav class="pagination">';
+    $link = function (int $p) use ($path, $params) {
+        return e(url($path, ['page' => $p] + $params));
+    };
+    $html = '<nav class="pagination" aria-label="Pages">';
+    $html .= $page > 1
+        ? '<a href="' . $link($page - 1) . '" rel="prev">' . icon('chevron-left') . '<span>Previous</span></a>'
+        : '<span class="is-disabled">' . icon('chevron-left') . '<span>Previous</span></span>';
+    $html .= '<span class="pagination__pages">';
     for ($p = 1; $p <= $totalPages; $p++) {
-        $params['page'] = $p;
-        $class = $p === $page ? ' class="active"' : '';
-        $html .= '<a' . $class . ' href="' . e(url($path, $params)) . '">' . $p . '</a>';
+        $html .= '<a href="' . $link($p) . '"' . ($p === $page ? ' aria-current="page"' : '') . ' aria-label="Page ' . $p . '">' . $p . '</a>';
     }
+    $html .= '</span>';
+    $html .= $page < $totalPages
+        ? '<a href="' . $link($page + 1) . '" rel="next"><span>Next</span>' . icon('chevron-right') . '</a>'
+        : '<span class="is-disabled"><span>Next</span>' . icon('chevron-right') . '</span>';
     return $html . '</nav>';
 }
 
@@ -320,34 +310,6 @@ function delete_photo(?string $name): void
     if ($name && is_file(UPLOAD_DIR . basename($name))) {
         unlink(UPLOAD_DIR . basename($name));
     }
-}
-
-/* ------------------------------------------------------------------ */
-/*  Item card (used on the home, browse, dashboard and item pages)     */
-/* ------------------------------------------------------------------ */
-
-/**
- * HTML for one item card. Only PUBLIC fields are printed here: no
- * contact details and never the verification_detail.
- */
-function item_card(array $item): string
-{
-    $link  = e(url('item.php', ['id' => $item['id']]));
-    $score = isset($item['match_score'])
-        ? '<span class="match-score" title="' . e(implode(' · ', $item['match_reasons'])) . '">'
-          . (int) $item['match_score'] . '% match</span>'
-        : '';
-
-    return '<article class="card item-card">'
-        . '<a href="' . $link . '" class="card-img-link">' . item_image($item) . '</a>'
-        . '<div class="card-body">'
-        .   '<div class="badges">' . badge($item['type']) . badge($item['status']) . $score . '</div>'
-        .   '<h3><a href="' . $link . '">' . e($item['title']) . '</a></h3>'
-        .   '<p class="meta">' . e($item['category_name']) . ' &middot; ' . e($item['location_name']) . '</p>'
-        .   '<p class="meta">' . ($item['type'] === 'lost' ? 'Lost on ' : 'Found on ') . e(format_date($item['event_date'])) . '</p>'
-        .   (isset($item['match_reasons']) ? '<p class="reasons">' . e(implode(' · ', $item['match_reasons'])) . '</p>' : '')
-        . '</div>'
-        . '</article>';
 }
 
 /**

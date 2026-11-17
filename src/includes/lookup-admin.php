@@ -55,43 +55,55 @@ $rows = query("SELECT t.id, t.name, COUNT(i.id) AS item_count
                GROUP BY t.id, t.name ORDER BY t.name")->fetchAll();
 
 $pageTitle = $label === 'Category' ? 'Categories' : 'Locations';
+$lower     = strtolower($label);
 require __DIR__ . '/header.php';
 ?>
 
-<h1><?= e($pageTitle) ?></h1>
+<?= page_header($pageTitle,
+    $label === 'Category'
+        ? 'The choices people see when they report an item. Rename freely; a category can only be deleted when no item uses it.'
+        : 'The campus places people pick from. Rename freely; a place can only be deleted when no item uses it.',
+    '', 'Security Office') ?>
 
-<form method="post" class="card filters">
+<form method="post" class="toolbar">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="add">
-    <label class="grow">New <?= e(strtolower($label)) ?>
-        <input type="text" name="name" maxlength="60" required>
-    </label>
-    <div class="filter-actions"><button class="btn btn-primary">Add</button></div>
+    <div class="toolbar__row">
+        <?= field('New ' . e($lower), 'new-name',
+            '<input type="text" id="new-name" name="name" maxlength="60" required placeholder="' . ($label === 'Category' ? 'e.g. Umbrellas' : 'e.g. Medical Centre') . '">', '', 'field--search') ?>
+        <div class="toolbar__actions"><button class="btn btn-primary" type="submit"><?= icon('plus') ?>Add <?= e($lower) ?></button></div>
+    </div>
 </form>
 
-<div class="card table-wrap">
+<div class="table-card">
     <table class="table">
-        <thead><tr><th>Name</th><th>Items</th><th>Actions</th></tr></thead>
+        <caption class="visually-hidden"><?= e($pageTitle) ?></caption>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="num">Items using it</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
         <?php foreach ($rows as $row): ?>
             <tr>
-                <td>
-                    <form method="post" class="inline rename-form">
+                <td class="cell-primary">
+                    <form method="post" class="inline-form">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="rename">
+                        <label class="visually-hidden" for="name-<?= (int) $row['id'] ?>">Name</label>
                         <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
-                        <input type="text" name="name" value="<?= e($row['name']) ?>" maxlength="60" aria-label="Name" required>
-                        <button class="btn btn-sm btn-outline">Rename</button>
+                        <input type="text" name="name" value="<?= e($row['name']) ?>" id="name-<?= (int) $row['id'] ?>" maxlength="60" required>
+                        <button class="btn btn-sm btn-secondary" type="submit">Rename</button>
                     </form>
                 </td>
-                <td><?= (int) $row['item_count'] ?></td>
-                <td>
-                    <form method="post" class="inline" data-confirm="Delete this <?= e(strtolower($label)) ?>?">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="action" value="delete">
-                        <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
-                        <button class="btn btn-sm btn-danger"<?= $row['item_count'] > 0 ? ' disabled title="In use"' : '' ?>>Delete</button>
-                    </form>
+                <td data-label="Items using it" class="num"><?= (int) $row['item_count'] ?></td>
+                <td class="actions">
+                    <?php if ($row['item_count'] > 0): ?>
+                        <span class="muted small">In use</span>
+                    <?php else: ?>
+                        <form method="post" class="inline" data-confirm="Delete the <?= e($lower) ?> &quot;<?= e($row['name']) ?>&quot;?">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                            <button class="btn btn-sm btn-danger" type="submit"><?= icon('trash-2') ?>Delete</button>
+                        </form>
+                    <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>

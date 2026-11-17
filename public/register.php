@@ -58,50 +58,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Register';
+$pageTitle = 'Create an account';
 require __DIR__ . '/../src/includes/header.php';
 ?>
 
-<div class="auth-wrap single">
-    <div class="card form-card">
-        <h1>Create an account</h1>
-        <p class="muted">For students and staff of the university.</p>
+<div class="auth">
+    <aside class="auth__aside">
+        <a class="brand" href="<?= e(url('index.php')) ?>" aria-label="FindIt home"><?= logo() ?></a>
+        <h2>One account for reporting, matching and claiming.</h2>
+        <ul class="auth__points">
+            <li><?= icon('id-card') ?><span><strong>Use your matric or staff number</strong>It helps the Security Office confirm who you are at hand-over.</span></li>
+            <li><?= icon('eye-off') ?><span><strong>Your contact details stay private</strong>They're never shown on public pages, only to the Security Office.</span></li>
+            <li><?= icon('history') ?><span><strong>Everything in one place</strong>Follow your reports, matches and claims from your dashboard.</span></li>
+        </ul>
+        <p class="auth__note">Security Office staff accounts are set up by an existing admin, not here.</p>
+    </aside>
+
+    <div class="auth__main">
+        <div>
+            <h1>Create your account</h1>
+            <p class="muted">For students and staff of the university. It takes about a minute.</p>
+        </div>
+
         <?= show_errors($errors) ?>
-        <form method="post" novalidate>
+
+        <form method="post" class="form" novalidate>
             <?= csrf_field() ?>
-            <label>Full name
-                <input type="text" name="full_name" value="<?= e($form['full_name']) ?>" maxlength="100" required>
-            </label>
+            <?= field('Full name', 'full_name',
+                '<input type="text" id="full_name" name="full_name" value="' . e($form['full_name']) . '" maxlength="100" autocomplete="name" required>') ?>
             <div class="form-row">
-                <label>Email address
-                    <input type="email" name="email" value="<?= e($form['email']) ?>" maxlength="150" required>
-                </label>
-                <label>Phone (optional)
-                    <input type="tel" name="phone" value="<?= e($form['phone']) ?>" maxlength="20">
-                </label>
+                <?= field('Email address', 'email',
+                    '<input type="email" id="email" name="email" value="' . e($form['email']) . '" maxlength="150" autocomplete="email" required>') ?>
+                <?= field('Phone <span class="optional">(optional)</span>', 'phone',
+                    '<input type="tel" id="phone" name="phone" value="' . e($form['phone']) . '" maxlength="20" autocomplete="tel" placeholder="080…">') ?>
             </div>
             <div class="form-row">
-                <label>I am a
-                    <select name="user_type">
-                        <option value="student"<?= selected($form['user_type'], 'student') ?>>Student</option>
-                        <option value="staff"<?= selected($form['user_type'], 'staff') ?>>Staff</option>
-                    </select>
-                </label>
-                <label>Matric / Staff number
-                    <input type="text" name="matric_or_staff_no" value="<?= e($form['matric_or_staff_no']) ?>" maxlength="30" required>
-                </label>
+                <?= field('I am a', 'user_type',
+                    '<select id="user_type" name="user_type">'
+                    . '<option value="student"' . selected($form['user_type'], 'student') . '>Student</option>'
+                    . '<option value="staff"' . selected($form['user_type'], 'staff') . '>Member of staff</option></select>') ?>
+                <?= field('Matric or staff number', 'matric_or_staff_no',
+                    '<input type="text" id="matric_or_staff_no" name="matric_or_staff_no" value="' . e($form['matric_or_staff_no']) . '" maxlength="30" required placeholder="e.g. CSC/2021/045">') ?>
             </div>
             <div class="form-row">
-                <label>Password
-                    <input type="password" name="password" minlength="6" required>
-                </label>
-                <label>Confirm password
-                    <input type="password" name="password_confirm" minlength="6" required>
-                </label>
+                <?= field('Password', 'password',
+                    '<input type="password" id="password" name="password" minlength="6" autocomplete="new-password" required aria-describedby="password-hint">',
+                    'At least 6 characters.') ?>
+                <?= field('Type it again', 'password_confirm',
+                    '<input type="password" id="password_confirm" name="password_confirm" minlength="6" autocomplete="new-password" required>') ?>
             </div>
-            <button type="submit" class="btn btn-primary btn-block">Register</button>
+            <button type="submit" class="btn btn-primary btn-lg btn-block">Create account</button>
+            <p class="auth__switch">Already have an account? <a href="<?= e(url('login.php')) ?>">Log in</a></p>
         </form>
-        <p class="center">Already registered? <a href="<?= e(url('login.php')) ?>">Log in</a></p>
     </div>
 </div>
 

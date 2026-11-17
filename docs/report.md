@@ -273,7 +273,8 @@ infrastructure (XAMPP or Docker).
 
 This chapter analyses the existing system, describes the proposed system, the development methodology, the
 requirements, the matching algorithm and the database and system design. The diagrams referenced are in the
-[`docs/diagrams`](diagrams/) folder.
+[`docs/diagrams`](diagrams/) folder as Mermaid source, with ready-to-insert PNG images in
+[`docs/diagrams/png`](diagrams/png/).
 
 ## 3.2 Analysis of the Existing System
 
@@ -470,9 +471,10 @@ deletions.
 
 Inputs are HTML forms: registration, login, profile, report item, claim, admin review, and admin management
 forms. Every form validates input on the server and redisplays entered values with clear error messages.
-Outputs are web pages: home page with statistics, item cards with photo or category icon and coloured status
-badges, item detail with possible matches, user dashboard, claim status list, and admin dashboard with
-statistics, a bar chart of items per category and the activity log.
+Outputs are web pages: home page with statistics, item cards with photo or category icon and status badges
+(each with an icon and a word), item detail with possible matches, user dashboard, claim status list, and admin
+dashboard with statistics, an SVG bar chart of items per category and the activity log. The visual design
+(colours, typography, spacing, components) is specified in [DESIGN.md](DESIGN.md).
 
 ---
 
@@ -497,7 +499,9 @@ the results of testing.
 | Dokploy + Traefik | Deployment | Simple self-hosted deployment from a Git repository with automatic HTTPS |
 | phpMyAdmin | Database administration | Importing the SQL file and inspecting data |
 | Git | Version control | Tracks changes; Dokploy deploys from the `master` branch |
-| Mermaid | Diagrams | Diagrams are stored as text and render on GitHub |
+| Mermaid + mermaid-cli | Diagrams | Diagrams are stored as text and render on GitHub; PNG exports for the printed report are in `docs/diagrams/png/` |
+| Instrument Sans (self-hosted woff2) | Typeface | One readable, distinctive family; served from the app itself, so no external font service is needed |
+| Lucide icons (inline SVG) | Icons | Consistent, accessible line icons printed by a PHP `icon()` helper; no icon font or CDN |
 
 ## 4.3 System Modules
 
@@ -511,33 +515,97 @@ the results of testing.
 | Matching | `src/includes/matching.php` | `extract_keywords()`, `match_score()` and `find_matches()` |
 | Claims | `claim.php`, `my-claims.php` | Submit claims, track status, see collection instructions |
 | Admin | `public/admin/*.php` | Dashboard, items, claims queue, claim review, users, categories, locations, activity log |
-| Shared helpers & templates | `src/includes/helpers.php`, `header.php`, `footer.php` | Escaping, flash messages, redirects, uploads, dates, badges, item cards, layout |
+| Shared helpers | `src/includes/helpers.php` | Escaping, flash messages, redirects, uploads, dates, pagination |
+| User interface partials | `src/includes/ui.php`, `icons.php`, `header.php`, `footer.php`, `public/assets/` | Reusable pieces (icon, badge, item card, match card, page header, empty state, stat tile, form field, SVG chart), the app shell, stylesheet, fonts and the small JavaScript file |
 
 ## 4.4 Description of the Main Screens
 
-[INSERT SCREENSHOTS – take them from the running system and number them Figure 4.1, 4.2, …]
+The interface follows the design system in [DESIGN.md](DESIGN.md): one typeface (Instrument Sans), a pine-green and marigold
+palette that meets WCAG AA contrast, inline SVG icons, and the same components (page header, item card, badge, table,
+empty state) on every page. Lost and found are told apart by an icon and a word, not by colour alone. Every page also
+works on a phone (390px wide): navigation collapses into a menu, and tables become stacked cards (Figures 4.18–4.20).
+The full set of screenshots (every page as visitor, user and admin, on desktop and phone) is in
+[`docs/screenshots/`](screenshots/).
 
-1. **Home page** – banner with "I lost something" / "I found something" buttons, live statistics (lost, found,
-   returned), the three-step process and the most recent found and lost items.
-2. **Registration and login** – registration form for students/staff; the login page shows the demo accounts.
-3. **Report item** – one form with "I lost / I found" tabs. Found reports add the hidden verification detail and
-   custody options. A preview of the chosen photo is shown before upload.
-4. **Browse items** – Found/Lost tabs, a filter bar (keyword, category, location, date range, status) and a grid of
-   item cards with badges (lost = red, found = green, open = blue, matched = purple, claimed = amber,
-   returned = grey).
-5. **Item detail** – photo or category icon, details, action buttons (edit/close for the owner, "This is mine –
-   claim it" for others) and a list of possible matches with their score and reasons. The verification detail is
-   shown only to the finder and the admin.
-6. **Dashboard** – personal statistics, quick actions, possible matches for each open report and recent claims.
-7. **My items / My claims** – the user's reports with status and actions, and the user's claims with status, the
-   admin's note and collection instructions.
-8. **Admin overview** – counts of lost/found/open/matched/claimed/returned items, pending claims, recovery rate,
-   items per category bar chart and recent activity.
-9. **Claim review** – the finder's record including the hidden verification detail on the left and the claimant's
-   answers (with the match score of the linked lost report) on the right; approve/reject with a note, then
-   "Mark as collected".
-10. **Admin management screens** – items (filter, status change, edit, delete, log handed-in item), users (search,
-    promote/demote, delete), categories and locations (add, rename, delete if unused) and the activity log.
+**Figure 4.1: Home page.** A search box for found items, live numbers (items found, lost reports, items back with owners), the latest items handed in, a three-step explanation of how FindIt works and the newest lost and found reports.
+
+![Figure 4.1: Home page](screenshots/home-1280.png)
+
+**Figure 4.2: Login page.** Split layout: the left panel explains the service; the right panel has the form and the demo accounts, which fill in the form when clicked.
+
+![Figure 4.2: Login page](screenshots/login-1280.png)
+
+**Figure 4.3: Registration page.** Students and staff register with their matric or staff number. Admin accounts cannot be created here.
+
+![Figure 4.3: Registration page](screenshots/register-1280.png)
+
+**Figure 4.4: Browse found items.** Found/Lost switch, a toolbar with keyword search, category, place, date range and status filters, and item cards. Each card shows a photo (or the category icon), a "Lost" or "Found" tag with its own icon, the place, date and status.
+
+![Figure 4.4: Browse found items](screenshots/browse-found-1280.png)
+
+**Figure 4.5: Item detail.** Photo, description, key facts, a clear "Claim this item" call to action, and possible matches with the match score shown as a labelled bar with the reasons.
+
+![Figure 4.5: Item detail](screenshots/item-public-1280.png)
+
+**Figure 4.6: Report a found item.** A form in numbered sections. The private verification detail is highlighted, and the side panel explains why it must stay private. A preview of the chosen photo is shown before upload.
+
+![Figure 4.6: Report a found item](screenshots/report-found-1280.png)
+
+**Figure 4.7: Claim form.** The claimant describes the item and something only the owner would know, and can link their own lost report. A side panel explains what happens next.
+
+![Figure 4.7: Claim form](screenshots/claim-form-1280.png)
+
+**Figure 4.8: User dashboard.** Personal statistics, possible matches for each open report, and recent claims with their status.
+
+![Figure 4.8: User dashboard](screenshots/dashboard-1280.png)
+
+**Figure 4.9: My claims.** Each claim shows a progress line (sent, checked, collected), the Security Office's note and, once approved, where to collect the item.
+
+![Figure 4.9: My claims](screenshots/my-claims-1280.png)
+
+**Figure 4.10: My reports.** The user's lost and found reports with type, date, place and status, and actions to edit or close each one.
+
+![Figure 4.10: My reports](screenshots/my-items-1280.png)
+
+**Figure 4.11: Security Office overview.** Stat tiles (claims to review, awaiting pickup, open, matched, returned, recovery rate), the review queue, a bar chart of items per category (drawn as SVG on the server; lost bars are hatched) and recent activity.
+
+![Figure 4.11: Security Office overview](screenshots/admin-overview-1280.png)
+
+**Figure 4.12: Claim review.** Side-by-side comparison: the finder's private detail and record on the left, the claimant's answers on the right, plus the match score of the linked lost report. The admin approves or rejects with a note, then marks the item as collected.
+
+![Figure 4.12: Claim review](screenshots/admin-claim-review-1280.png)
+
+**Figure 4.13: Claims queue.** Claims grouped by status (to review, awaiting pickup, rejected, collected), oldest first.
+
+![Figure 4.13: Claims queue](screenshots/admin-claims-1280.png)
+
+**Figure 4.14: Manage items.** All reports with filters, an inline status change, and edit and delete actions. Admins can also log an item handed in at the desk.
+
+![Figure 4.14: Manage items](screenshots/admin-items-1280.png)
+
+**Figure 4.15: Manage people.** Search users, make or remove admins, and delete accounts (never your own).
+
+![Figure 4.15: Manage people](screenshots/admin-users-1280.png)
+
+**Figure 4.16: Categories.** Add and rename categories; a category can only be deleted when no item uses it. The locations screen works the same way.
+
+![Figure 4.16: Categories](screenshots/admin-categories-1280.png)
+
+**Figure 4.17: Activity log.** The audit trail of every report, claim decision and admin change.
+
+![Figure 4.17: Activity log](screenshots/admin-activity-1280.png)
+
+**Figure 4.18: Browse items on a phone.**
+
+<img src="screenshots/browse-found-390.png" alt="Figure 4.18: Browse items on a phone" width="320">
+
+**Figure 4.19: Item detail on a phone.**
+
+<img src="screenshots/item-public-390.png" alt="Figure 4.19: Item detail on a phone" width="320">
+
+**Figure 4.20: Admin items table as stacked cards on a phone.**
+
+<img src="screenshots/admin-items-390.png" alt="Figure 4.20: Admin items table as stacked cards on a phone" width="320">
 
 ## 4.5 Security Measures
 
